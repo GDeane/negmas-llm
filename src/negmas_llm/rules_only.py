@@ -81,6 +81,12 @@ class RulesOnlyNegotiator(VLLMNegotiator):
             the other party's payoffs are private.
         max_format_retries: How many times to re-ask after a malformed answer
             before giving up (which ends the negotiation, as in the base class).
+        objective: Goal statement shown after the payoffs, e.g. "Your goal is
+            to maximize your payoff." None or "" leaves it out.
+        show_no_agreement_payoff: If True (default), the briefing states the
+            payoff each party gets when there is no agreement (its reserved
+            value). If False, that payoff is never mentioned; the mechanism
+            still pays it.
         **kwargs: Passed to :class:`VLLMNegotiator`. ``system_prompt`` and
             ``round_prompt`` may still be overridden.
     """
@@ -92,6 +98,8 @@ class RulesOnlyNegotiator(VLLMNegotiator):
         game_description: str | None = None,
         reveal_opponent_payoffs: bool = False,
         max_format_retries: int = 2,
+        objective: str | None = "Your goal is to maximize your payoff.",
+        show_no_agreement_payoff: bool = True,
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("system_prompt", RULES_SYSTEM_PROMPT)
@@ -100,6 +108,8 @@ class RulesOnlyNegotiator(VLLMNegotiator):
         self.game_description = game_description
         self.reveal_opponent_payoffs = reveal_opponent_payoffs
         self.max_format_retries = max_format_retries
+        self.objective = objective
+        self.show_no_agreement_payoff = show_no_agreement_payoff
         self._briefed = False
 
     # ------------------------------------------------------------------
@@ -206,6 +216,7 @@ class RulesOnlyNegotiator(VLLMNegotiator):
         sections += [
             "WHAT AN AGREEMENT IS\n" + self.describe_outcomes(),
             "YOUR PAYOFFS\n" + self.describe_payoffs(),
+            *(["YOUR GOAL\n" + self.objective.strip()] if self.objective else []),
             "THE OTHER PARTY'S PAYOFFS\n" + self.describe_opponent_payoffs(),
             "RULES\n" + self.describe_rules(),
             "HOW TO ANSWER\n" + self.describe_answer_format(),
@@ -292,7 +303,11 @@ class RulesOnlyNegotiator(VLLMNegotiator):
         examples = self._payoff_examples(ufun)
         if examples:
             lines.append("Examples: " + "; ".join(examples) + ".")
-        if reserved is not None and math.isfinite(reserved):
+        if (
+            self.show_no_agreement_payoff
+            and reserved is not None
+            and math.isfinite(reserved)
+        ):
             lines.append(
                 f"If the negotiation ends without an agreement, {whose.lower()} "
                 f"payoff is {reserved:g}."
@@ -351,10 +366,11 @@ class RulesOnlyNegotiator(VLLMNegotiator):
                 "Making an offer identical to the one on the table counts as "
                 "accepting it."
             )
-        lines.append(
-            "If the negotiation is ended, or the last turn passes without an "
-            "agreement, each party gets its no-agreement payoff."
-        )
+        if self.show_no_agreement_payoff:
+            lines.append(
+                "If the negotiation is ended, or the last turn passes without an "
+                "agreement, each party gets its no-agreement payoff."
+            )
         lines.append(
             "Each turn you may also send the other party a short message; they "
             "see it with your offer."
