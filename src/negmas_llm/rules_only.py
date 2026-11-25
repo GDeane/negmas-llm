@@ -341,7 +341,6 @@ class RulesOnlyNegotiator(VLLMNegotiator):
 
     def describe_rules(self) -> str:
         total, first = self._turn_numbers()
-        nmi = self.nmi
         lines = [
             "The two parties take turns. "
             + ("You move first." if first else "The other party moves first."),
@@ -361,11 +360,11 @@ class RulesOnlyNegotiator(VLLMNegotiator):
             "table and which the other party can accept on their next turn;",
             "- end the negotiation without an agreement.",
         ]
-        if getattr(nmi, "offering_is_accepting", False):
-            lines.append(
-                "Making an offer identical to the one on the table counts as "
-                "accepting it."
-            )
+        lines.append(
+            "Making the same offer as the one on the table does not end the "
+            "negotiation: it becomes your offer, which the other party can then "
+            "accept."
+        )
         if self.show_no_agreement_payoff:
             lines.append(
                 "If the negotiation is ended, or the last turn passes without an "
