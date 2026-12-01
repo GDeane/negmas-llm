@@ -531,6 +531,10 @@ class LLMNegotiator(SAOCallNegotiator, ABC):
         self.summarize_keep = summarize_keep
         self.summarize_over_chars = summarize_over_chars
         self.include_reasoning = include_reasoning
+        #: The hidden reasoning returned with the last LLM call's answer (the
+        #: response's ``reasoning_content``), or None if it had none or the
+        #: call failed. Never part of the conversation history.
+        self.last_reasoning: str | None = None
         self.raise_on_parsing_error = raise_on_parsing_error
         self.verbose = verbose
         self.llm_kwargs = llm_kwargs or {}
@@ -781,6 +785,8 @@ class LLMNegotiator(SAOCallNegotiator, ABC):
                 )
 
         start_time = time.perf_counter()
+        self.last_reasoning = None
+        reasoning: list[str] = []
         response_text = run_llm_call(
             kwargs,
             call_messages,
@@ -788,7 +794,9 @@ class LLMNegotiator(SAOCallNegotiator, ABC):
             tools_enabled,
             self.token_usage,
             on_tool_call=_log_tool_call,
+            reasoning_out=reasoning,
         )
+        self.last_reasoning = "\n\n".join(reasoning) or None
         elapsed_time = time.perf_counter() - start_time
 
         # Print response if verbose mode is enabled (using rich)

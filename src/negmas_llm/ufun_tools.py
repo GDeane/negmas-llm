@@ -32,6 +32,7 @@ __all__ = [
     "MAX_TOOL_ROUNDS",
     "UFUN_TOOL_SPECS",
     "assistant_tool_call_entry",
+    "response_reasoning",
     "run_llm_call",
     "run_ufun_tool",
     "tool_result_messages",
@@ -419,6 +420,21 @@ def run_ufun_tool(
         return {"error": f"{type(e).__name__}: {e}"}
 
 
+def response_reasoning(message: Any) -> str | None:
+    """The hidden reasoning a model returned alongside ``message``'s content.
+
+    litellm normalizes a provider's reasoning (vLLM's ``reasoning`` or
+    ``reasoning_content``, ``<think>`` blocks) into ``reasoning_content``;
+    ``reasoning`` is read too, for litellm versions that pass it through.
+    Only a non-empty string counts, so a mocked message gives None.
+    """
+    for field in ("reasoning_content", "reasoning"):
+        value = getattr(message, field, None)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
 def run_llm_call(
     kwargs: dict[str, Any],
     messages: list[dict[str, Any]],
@@ -426,6 +442,7 @@ def run_llm_call(
     tools_enabled: bool,
     token_usage: TokenUsage,
     on_tool_call: Callable[[str, str, Any], None] | None = None,
+    reasoning_out: list[str] | None = None,
 ) -> str:
     """Call ``litellm.completion``, transparently draining any ufun tool calls.
 
@@ -458,6 +475,9 @@ def run_llm_call(
             call made.
         on_tool_call: Optional ``(name, arguments, result) -> None`` callback,
             e.g. for verbose logging.
+        reasoning_out: Optional list; the hidden reasoning of each response
+            that has any (see :func:`response_reasoning`) is appended to it, in
+            order. The returned text never includes it.
 
     Returns:
         The model's final text response (empty string if it returned none).
@@ -474,6 +494,10 @@ def run_llm_call(
             message = response.choices[0].message  # type: ignore[union-attr, index]
         except (AttributeError, IndexError, TypeError):
             break
+        if reasoning_out is not None:
+            reasoning = response_reasoning(message)
+            if reasoning:
+                reasoning_out.append(reasoning)
         tool_calls = getattr(message, "tool_calls", None) if tools_enabled else None
         if tool_calls:
             messages.append(assistant_tool_call_entry(message, tool_calls))
