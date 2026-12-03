@@ -46,7 +46,7 @@ from typing import Any
 from negmas.gb.common import ResponseType
 from negmas.sao import SAOResponse, SAOState
 
-from negmas_llm.negotiator import LLMNegotiator, VLLMNegotiator
+from negmas_llm.negotiator import LLMNegotiator
 
 __all__ = [
     "RulesOnlyNegotiator",
@@ -65,8 +65,15 @@ RULES_SYSTEM_PROMPT = (
 RULES_ROUND_PROMPT = "{{{{briefing}}}}{{{{turn}}}}\n\nYour decision (JSON):"
 
 
-class RulesOnlyNegotiator(VLLMNegotiator):
-    """A :class:`VLLMNegotiator` prompted with the rules and its payoffs only.
+class RulesOnlyNegotiator(LLMNegotiator):
+    """An :class:`LLMNegotiator` prompted with the rules and its payoffs only.
+
+    It reaches any model litellm does. The provider defaults to ``"openai"``, which
+    also covers any OpenAI-compatible server (vLLM, LM Studio, OpenRouter, ...): pass
+    its ``api_base``. For another API, pass ``provider`` (e.g. ``"anthropic"``) and
+    leave ``api_base`` unset. The ``NEGMAS_LLM_PROVIDER`` environment variable never
+    changes the provider, so a setting meant for other negotiators can't reroute
+    this one.
 
     Args:
         game_description: Optional plain-language description of what is being
@@ -87,9 +94,12 @@ class RulesOnlyNegotiator(VLLMNegotiator):
             payoff each party gets when there is no agreement (its reserved
             value). If False, that payoff is never mentioned; the mechanism
             still pays it.
-        **kwargs: Passed to :class:`VLLMNegotiator`. ``system_prompt`` and
+        **kwargs: Passed to :class:`LLMNegotiator`. ``system_prompt`` and
             ``round_prompt`` may still be overridden.
     """
+
+    DEFAULT_PROVIDER = "openai"
+    LOCK_PROVIDER = True
 
     def __init__(
         self,
